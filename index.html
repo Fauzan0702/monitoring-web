@@ -1,0 +1,954 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Monitoring Operasional Nov 2026 - Tambang Nikel</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          },
+          colors: {
+            navy: {
+              800: '#1e3a8a',
+              900: '#0f2557',
+            },
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+    }
+    .table-scroll::-webkit-scrollbar {
+      height: 8px;
+      width: 8px;
+    }
+    .table-scroll::-webkit-scrollbar-track {
+      background: #f1f5f9;
+      border-radius: 9999px;
+    }
+    .table-scroll::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    .table-scroll::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+    th.sortable {
+      cursor: pointer;
+      user-select: none;
+    }
+    th.sortable:hover {
+      background-color: #e2e8f0;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased">
+
+  <!-- Container Utama -->
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- 1. Header & Filter Controls -->
+    <header class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+      <div class="bg-gradient-to-r from-navy-900 via-navy-800 to-blue-800 px-6 py-5 text-white flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div>
+          <div class="flex items-center gap-2 mb-1">
+            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-500 text-slate-950">
+              LIVE DASHBOARD
+            </span>
+            <span id="sourceFileLabel" class="text-blue-200 text-xs font-medium tracking-wide uppercase">
+              Sumber: Monitoring Opresional Nov 2026.xlsx
+            </span>
+          </div>
+          <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight">
+            Monitoring Operasional Nov 2026
+          </h1>
+          <p class="text-blue-100 text-sm sm:text-base mt-1">
+            Ringkasan Produksi, Fuel Ratio &amp; Availability Unit • <span id="headerActiveDays">25 Hari Aktif</span>
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5">
+          <span id="dataSourceBadge" class="inline-flex items-center px-3 py-1.5 rounded-xl bg-white/10 text-blue-100 text-xs font-medium border border-white/15">
+            Memuat data.json...
+          </span>
+          <button
+            id="btnReloadJSON"
+            class="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 active:scale-[0.98] text-white font-semibold text-sm border border-white/20 transition cursor-pointer"
+            title="Muat ulang data.json terbaru"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+            Muat Ulang data.json
+          </button>
+          <button
+            id="btnExportCSV"
+            class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-[0.98] text-slate-950 font-semibold text-sm shadow-sm transition cursor-pointer"
+            title="Unduh data terfilter ke format CSV"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V4" />
+            </svg>
+            Export CSV
+          </button>
+        </div>
+      </div>
+
+      <!-- Filter Bar -->
+      <div class="px-6 py-4 bg-slate-50 border-t border-slate-200 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
+        <!-- Rentang Tanggal Mulai -->
+        <div>
+          <label for="filterStartDate" class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1">
+            Dari Tanggal
+          </label>
+          <input
+            type="date"
+            id="filterStartDate"
+            class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-blue-600"
+          />
+        </div>
+
+        <!-- Rentang Tanggal Akhir -->
+        <div>
+          <label for="filterEndDate" class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1">
+            Sampai Tanggal
+          </label>
+          <input
+            type="date"
+            id="filterEndDate"
+            class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-blue-600"
+          />
+        </div>
+
+        <!-- Filter Status -->
+        <div>
+          <label for="filterStatus" class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1">
+            Status Data
+          </label>
+          <select
+            id="filterStatus"
+            class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-blue-600"
+          >
+            <option value="Semua">Semua Status</option>
+            <option value="Aktif">Aktif</option>
+            <option value="Tidak Aktif">Tidak Aktif</option>
+          </select>
+        </div>
+
+        <!-- Pencarian Tanggal -->
+        <div>
+          <label for="searchDate" class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1">
+            Cari Tanggal
+          </label>
+          <div class="relative">
+            <input
+              type="text"
+              id="searchDate"
+              placeholder="cth: 2026-11-15 atau 15 Nov"
+              class="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-300 bg-white text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-blue-600"
+            />
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-slate-400 absolute left-3 top-2.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11A6 6 0 115 11a6 6 0 0112 0z" />
+            </svg>
+          </div>
+        </div>
+
+        <!-- Tombol Reset & Info Jumlah Data -->
+        <div class="flex items-center justify-between sm:justify-end gap-2">
+          <span id="filteredCountBadge" class="text-xs font-semibold text-slate-600 bg-slate-200/80 px-2.5 py-2 rounded-xl">
+            25 Hari
+          </span>
+          <button
+            id="btnResetFilter"
+            class="px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-sm font-medium transition cursor-pointer"
+          >
+            Reset
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- 2. Baris KPI Cards -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4" id="kpiSection">
+      <!-- KPI 1: Actual Rit vs Plan Rit -->
+      <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 flex flex-col justify-between">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Total Actual vs Plan Rit</p>
+            <h2 class="text-2xl font-extrabold text-slate-900 mt-1" id="kpiActualRit">-</h2>
+          </div>
+          <span id="kpiRitBadge" class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-700">
+            0%
+          </span>
+        </div>
+        <div class="mt-4">
+          <div class="flex items-center justify-between text-xs text-slate-600 mb-1.5">
+            <span>Plan Rit: <strong id="kpiPlanRit" class="text-slate-800">-</strong></span>
+            <span id="kpiRitDiff" class="font-semibold">-</span>
+          </div>
+          <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+            <div id="kpiRitBar" class="h-full bg-blue-700 rounded-full transition-all duration-500" style="width: 0%"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- KPI 2: Actual Ore vs Plan Ore -->
+      <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 flex flex-col justify-between">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Total Ore (WMT)</p>
+            <h2 class="text-2xl font-extrabold text-slate-900 mt-1" id="kpiActualOre">-</h2>
+          </div>
+          <span id="kpiOreBadge" class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-700">
+            0%
+          </span>
+        </div>
+        <div class="mt-4">
+          <div class="flex items-center justify-between text-xs text-slate-600 mb-1.5">
+            <span>Plan Ore: <strong id="kpiPlanOre" class="text-slate-800">-</strong></span>
+            <span id="kpiOreDiff" class="font-semibold">-</span>
+          </div>
+          <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+            <div id="kpiOreBar" class="h-full bg-amber-500 rounded-full transition-all duration-500" style="width: 0%"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- KPI 3: Fuel & Fuel Ratio -->
+      <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 flex flex-col justify-between">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Total DFM Fuel (Liter)</p>
+            <h2 class="text-2xl font-extrabold text-slate-900 mt-1" id="kpiTotalFuel">-</h2>
+          </div>
+          <span class="p-2 rounded-xl bg-amber-50 text-amber-600">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+            </svg>
+          </span>
+        </div>
+        <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between">
+          <div>
+            <p class="text-xs text-slate-500">Rata-rata FR (Ltr/Ton/KM)</p>
+            <p class="text-lg font-bold text-slate-900" id="kpiAvgFR">-</p>
+          </div>
+          <div class="text-right">
+            <p class="text-xs text-slate-500">Target FR</p>
+            <span id="kpiFRBadge" class="inline-block text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">
+              ≤ 0.0620
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <!-- KPI 4: PA, MA, UA, EU -->
+      <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 flex flex-col justify-between">
+        <div class="flex items-center justify-between mb-3">
+          <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Rata-rata Availability Unit</p>
+          <span class="text-xs font-medium text-blue-700 bg-blue-50 px-2 py-0.5 rounded-full">Persentase (%)</span>
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div class="bg-slate-50 rounded-xl p-2.5 border border-slate-100">
+            <span class="text-[11px] font-semibold text-slate-500">PA (Physical)</span>
+            <p class="text-lg font-extrabold text-navy-800" id="kpiAvgPA">-</p>
+          </div>
+          <div class="bg-slate-50 rounded-xl p-2.5 border border-slate-100">
+            <span class="text-[11px] font-semibold text-slate-500">MA (Mechanical)</span>
+            <p class="text-lg font-extrabold text-blue-600" id="kpiAvgMA">-</p>
+          </div>
+          <div class="bg-slate-50 rounded-xl p-2.5 border border-slate-100">
+            <span class="text-[11px] font-semibold text-slate-500">UA (Use of Avail)</span>
+            <p class="text-lg font-extrabold text-amber-600" id="kpiAvgUA">-</p>
+          </div>
+          <div class="bg-slate-50 rounded-xl p-2.5 border border-slate-100">
+            <span class="text-[11px] font-semibold text-slate-500">EU (Eff. Util.)</span>
+            <p class="text-lg font-extrabold text-emerald-600" id="kpiAvgEU">-</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. Grafik Interaktif (Chart.js) -->
+    <section class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <!-- Chart 1: Ore -->
+      <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200">
+        <div class="flex items-center justify-between mb-4">
+          <div>
+            <h3 class="text-base font-bold text-slate-900">Actual Ore vs Plan Ore Harian</h3>
+            <p class="text-xs text-slate-500">Satuan: WMT (Wet Metric Ton)</p>
+          </div>
+          <span class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-blue-50 text-blue-800">Bar / Line</span>
+        </div>
+        <div class="relative h-72 w-full">
+          <canvas id="chartOre"></canvas>
+        </div>
+      </div>
+
+      <!-- Chart 2: Ritase -->
+      <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200">
+        <div class="flex items-center justify-between mb-4">
+          <div>
+            <h3 class="text-base font-bold text-slate-900">Actual Rit vs Plan Rit Harian</h3>
+            <p class="text-xs text-slate-500">Perbandingan jumlah ritase terhadap target harian</p>
+          </div>
+          <span class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-amber-50 text-amber-700">Bar / Line</span>
+        </div>
+        <div class="relative h-72 w-full">
+          <canvas id="chartRit"></canvas>
+        </div>
+      </div>
+
+      <!-- Chart 3: Fuel Ratio & Fuel Harian -->
+      <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200">
+        <div class="flex items-center justify-between mb-4">
+          <div>
+            <h3 class="text-base font-bold text-slate-900">Tren Fuel Ratio &amp; DFM Fuel Harian</h3>
+            <p class="text-xs text-slate-500">FR (Ltr/Ton/KM, target 0.062) dan total konsumsi Fuel (Liter)</p>
+          </div>
+          <span class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700">Target FR: 0.062</span>
+        </div>
+        <div class="relative h-72 w-full">
+          <canvas id="chartFR"></canvas>
+        </div>
+      </div>
+
+      <!-- Chart 4: Availability -->
+      <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200">
+        <div class="flex items-center justify-between mb-4">
+          <div>
+            <h3 class="text-base font-bold text-slate-900">Tren PA, MA, UA, dan EU (%)</h3>
+            <p class="text-xs text-slate-500">Indikator kesiapan &amp; utilisasi armada harian</p>
+          </div>
+          <span class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700">Multi Line</span>
+        </div>
+        <div class="relative h-72 w-full">
+          <canvas id="chartAvailability"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. Tabel Data Harian -->
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+        <div>
+          <h3 class="text-base font-bold text-slate-900">Tabel Data Operasional Harian</h3>
+          <p class="text-xs text-slate-500">Klik judul kolom untuk mengurutkan data (ascending / descending)</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-3 text-xs text-slate-600">
+          <span class="inline-flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> ≥ Plan (Tercapai)
+          </span>
+          <span class="inline-flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span> 90%–99% Plan
+          </span>
+          <span class="inline-flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span> &lt; 90% Plan
+          </span>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto table-scroll">
+        <table class="w-full text-sm text-left border-collapse">
+          <thead class="bg-slate-100 text-slate-700 text-xs uppercase tracking-wider border-b border-slate-200">
+            <tr>
+              <th class="sortable px-4 py-3 font-semibold whitespace-nowrap" data-key="date">Tanggal <span class="sort-icon ml-1 text-slate-400">↕</span></th>
+              <th class="sortable px-4 py-3 font-semibold text-right whitespace-nowrap" data-key="planRit">Plan Rit <span class="sort-icon ml-1 text-slate-400">↕</span></th>
+              <th class="sortable px-4 py-3 font-semibold text-right whitespace-nowrap" data-key="actualRit">Actual Rit <span class="sort-icon ml-1 text-slate-400">↕</span></th>
+              <th class="sortable px-4 py-3 font-semibold text-right whitespace-nowrap" data-key="planOre">Plan Ore <span class="sort-icon ml-1 text-slate-400">↕</span></th>
+              <th class="sortable px-4 py-3 font-semibold text-right whitespace-nowrap" data-key="actualOre">Actual Ore (WMT) <span class="sort-icon ml-1 text-slate-400">↕</span></th>
+              <th class="sortable px-4 py-3 font-semibold text-right whitespace-nowrap" data-key="fuel">Fuel (L) <span class="sort-icon ml-1 text-slate-400">↕</span></th>
+              <th class="sortable px-4 py-3 font-semibold text-right whitespace-nowrap" data-key="fr">FR <span class="sort-icon ml-1 text-slate-400">↕</span></th>
+              <th class="sortable px-4 py-3 font-semibold text-right whitespace-nowrap" data-key="pa">PA % <span class="sort-icon ml-1 text-slate-400">↕</span></th>
+              <th class="sortable px-4 py-3 font-semibold text-right whitespace-nowrap" data-key="ma">MA % <span class="sort-icon ml-1 text-slate-400">↕</span></th>
+              <th class="sortable px-4 py-3 font-semibold text-right whitespace-nowrap" data-key="ua">UA % <span class="sort-icon ml-1 text-slate-400">↕</span></th>
+              <th class="sortable px-4 py-3 font-semibold text-right whitespace-nowrap" data-key="eu">EU % <span class="sort-icon ml-1 text-slate-400">↕</span></th>
+              <th class="sortable px-4 py-3 font-semibold text-right whitespace-nowrap" data-key="dt">DT (Unit) <span class="sort-icon ml-1 text-slate-400">↕</span></th>
+              <th class="sortable px-4 py-3 font-semibold text-center whitespace-nowrap" data-key="status">Status <span class="sort-icon ml-1 text-slate-400">↕</span></th>
+            </tr>
+          </thead>
+          <tbody id="tableBody" class="divide-y divide-slate-100">
+            <!-- Diisi otomatis oleh JavaScript -->
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Pesan Kosong jika tidak ada hasil filter -->
+      <div id="emptyState" class="hidden py-12 text-center">
+        <p class="text-slate-500 font-medium">Tidak ada data yang sesuai dengan filter pencarian.</p>
+      </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="bg-white rounded-2xl border border-slate-200 px-5 py-4 text-xs text-slate-600 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+      <div>
+        <span class="font-semibold text-slate-800">Catatan Akses data.json:</span>
+        Jika dibuka langsung lewat <code class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-800">file://</code>, browser dapat memblokir <code class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-800">fetch('data.json')</code> dan dashboard akan memakai data fallback bawaan. Jalankan lewat server lokal (misalnya <code class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-800">python -m http.server</code>) atau hosting web agar sinkron otomatis.
+      </div>
+      <div class="text-slate-400 whitespace-nowrap">
+        Nov 2026 • Native Web
+      </div>
+    </footer>
+  </div>
+
+  <!-- Toast Notification (Pengganti alert) -->
+  <div
+    id="toast"
+    class="fixed bottom-5 right-5 z-50 hidden bg-slate-900 text-white text-sm font-medium px-4 py-3 rounded-xl shadow-lg flex items-center gap-2 transition-all"
+  >
+    <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+    <span id="toastMessage">Berhasil!</span>
+  </div>
+
+  <script>
+    // Fallback data bawaan (dinormalisasi agar PA/MA/UA/EU konsisten dalam persen 0-100)
+    const fallbackPayload = {
+      source_file: "Monitoring Opresional Nov 2026.xlsx",
+      summary: { active_days: 25 },
+      daily: [
+        {"date":"2026-10-29","plan_rit":105,"actual_rit":111,"plan_ore":4200,"actual_ore":4434.42,"dfm_fuel":15000,"fr":0.0698,"pa":92.64,"ma":89.09,"ua":41.70,"eu":38.63,"dt_running":33.0,"status_data":"Aktif"},
+        {"date":"2026-10-30","plan_rit":105,"actual_rit":96,"plan_ore":4200,"actual_ore":3761.08,"dfm_fuel":9977,"fr":0.0430,"pa":89.32,"ma":84.32,"ua":41.47,"eu":37.04,"dt_running":32.5,"status_data":"Aktif"},
+        {"date":"2026-10-31","plan_rit":105,"actual_rit":108,"plan_ore":4200,"actual_ore":4093.62,"dfm_fuel":15287,"fr":0.0719,"pa":90.42,"ma":86.50,"ua":41.52,"eu":37.54,"dt_running":31.5,"status_data":"Aktif"},
+        {"date":"2026-11-01","plan_rit":105,"actual_rit":107,"plan_ore":4200,"actual_ore":4021.44,"dfm_fuel":12724,"fr":0.0596,"pa":91.65,"ma":88.50,"ua":41.28,"eu":37.83,"dt_running":32.5,"status_data":"Aktif"},
+        {"date":"2026-11-02","plan_rit":105,"actual_rit":110,"plan_ore":4200,"actual_ore":4215.30,"dfm_fuel":12980,"fr":0.0586,"pa":90.43,"ma":87.94,"ua":41.10,"eu":37.16,"dt_running":33.5,"status_data":"Aktif"},
+        {"date":"2026-11-03","plan_rit":105,"actual_rit":115,"plan_ore":4200,"actual_ore":4341.96,"dfm_fuel":13340,"fr":0.0587,"pa":89.37,"ma":85.26,"ua":44.22,"eu":39.52,"dt_running":33.5,"status_data":"Aktif"},
+        {"date":"2026-11-04","plan_rit":105,"actual_rit":121,"plan_ore":4200,"actual_ore":4646.26,"dfm_fuel":14552,"fr":0.0597,"pa":88.53,"ma":84.63,"ua":42.47,"eu":37.60,"dt_running":33.5,"status_data":"Aktif"},
+        {"date":"2026-11-05","plan_rit":105,"actual_rit":118,"plan_ore":4200,"actual_ore":4431.62,"dfm_fuel":13130,"fr":0.0551,"pa":88.48,"ma":85.18,"ua":42.91,"eu":37.97,"dt_running":35.5,"status_data":"Aktif"},
+        {"date":"2026-11-06","plan_rit":105,"actual_rit":122,"plan_ore":4200,"actual_ore":4698.24,"dfm_fuel":14520,"fr":0.0592,"pa":89.64,"ma":85.73,"ua":45.93,"eu":41.17,"dt_running":34.5,"status_data":"Aktif"},
+        {"date":"2026-11-07","plan_rit":105,"actual_rit":101,"plan_ore":4200,"actual_ore":3804.60,"dfm_fuel":12180,"fr":0.0593,"pa":87.08,"ma":82.95,"ua":39.62,"eu":34.50,"dt_running":32.0,"status_data":"Aktif"},
+        {"date":"2026-11-08","plan_rit":105,"actual_rit":90,"plan_ore":4200,"actual_ore":3498.34,"dfm_fuel":11879,"fr":0.0612,"pa":92.59,"ma":85.27,"ua":38.17,"eu":35.34,"dt_running":31.0,"status_data":"Aktif"},
+        {"date":"2026-11-09","plan_rit":105,"actual_rit":111,"plan_ore":4200,"actual_ore":4298.24,"dfm_fuel":13977,"fr":0.0583,"pa":90.38,"ma":81.98,"ua":44.33,"eu":40.07,"dt_running":33.5,"status_data":"Aktif"},
+        {"date":"2026-11-10","plan_rit":105,"actual_rit":106,"plan_ore":4200,"actual_ore":4022.54,"dfm_fuel":12280,"fr":0.0588,"pa":92.80,"ma":85.26,"ua":42.06,"eu":39.03,"dt_running":34.5,"status_data":"Aktif"},
+        {"date":"2026-11-11","plan_rit":105,"actual_rit":125,"plan_ore":4200,"actual_ore":4520.90,"dfm_fuel":13848,"fr":0.0597,"pa":92.07,"ma":85.03,"ua":45.10,"eu":41.52,"dt_running":35.5,"status_data":"Aktif"},
+        {"date":"2026-11-12","plan_rit":105,"actual_rit":120,"plan_ore":4200,"actual_ore":4457.18,"dfm_fuel":14020,"fr":0.0580,"pa":90.37,"ma":84.70,"ua":43.89,"eu":39.67,"dt_running":34.0,"status_data":"Aktif"},
+        {"date":"2026-11-13","plan_rit":105,"actual_rit":109,"plan_ore":4200,"actual_ore":4086.82,"dfm_fuel":12049,"fr":0.0503,"pa":87.02,"ma":83.78,"ua":42.87,"eu":37.30,"dt_running":32.0,"status_data":"Aktif"},
+        {"date":"2026-11-14","plan_rit":105,"actual_rit":102,"plan_ore":4200,"actual_ore":3884.38,"dfm_fuel":12418,"fr":0.0527,"pa":87.02,"ma":81.48,"ua":42.97,"eu":37.39,"dt_running":32.5,"status_data":"Aktif"},
+        {"date":"2026-11-15","plan_rit":105,"actual_rit":99,"plan_ore":4200,"actual_ore":3859.76,"dfm_fuel":13106,"fr":0.0617,"pa":89.36,"ma":85.82,"ua":42.68,"eu":38.14,"dt_running":33.0,"status_data":"Aktif"},
+        {"date":"2026-11-16","plan_rit":105,"actual_rit":116,"plan_ore":4200,"actual_ore":4549.04,"dfm_fuel":13381,"fr":0.0488,"pa":86.41,"ma":82.27,"ua":44.11,"eu":38.12,"dt_running":35.5,"status_data":"Aktif"},
+        {"date":"2026-11-17","plan_rit":105,"actual_rit":105,"plan_ore":4200,"actual_ore":4059.24,"dfm_fuel":12668,"fr":0.0549,"pa":86.30,"ma":83.50,"ua":42.03,"eu":36.27,"dt_running":32.5,"status_data":"Aktif"},
+        {"date":"2026-11-18","plan_rit":105,"actual_rit":105,"plan_ore":4200,"actual_ore":3996.94,"dfm_fuel":12620,"fr":0.0599,"pa":87.58,"ma":82.10,"ua":41.61,"eu":36.44,"dt_running":33.0,"status_data":"Aktif"},
+        {"date":"2026-11-19","plan_rit":105,"actual_rit":107,"plan_ore":4200,"actual_ore":4095.06,"dfm_fuel":11558,"fr":0.0476,"pa":88.17,"ma":85.99,"ua":45.98,"eu":40.54,"dt_running":35.0,"status_data":"Aktif"},
+        {"date":"2026-11-20","plan_rit":105,"actual_rit":108,"plan_ore":4200,"actual_ore":4246.86,"dfm_fuel":11390,"fr":0.0502,"pa":89.48,"ma":86.67,"ua":44.30,"eu":39.64,"dt_running":33.5,"status_data":"Aktif"},
+        {"date":"2026-11-21","plan_rit":105,"actual_rit":94,"plan_ore":4200,"actual_ore":3690.62,"dfm_fuel":12623,"fr":0.0623,"pa":84.54,"ma":77.76,"ua":38.65,"eu":32.67,"dt_running":30.0,"status_data":"Aktif"},
+        {"date":"2026-11-22","plan_rit":105,"actual_rit":110,"plan_ore":4200,"actual_ore":4241.70,"dfm_fuel":12400,"fr":0.0470,"pa":90.27,"ma":85.32,"ua":44.63,"eu":40.29,"dt_running":33.5,"status_data":"Tidak Aktif"}
+      ]
+    };
+
+    const TARGET_FR = 0.062;
+    let rawData = [...fallbackPayload.daily];
+    let sortState = { key: 'date', dir: 'asc' };
+    let currentFilteredData = [...rawData];
+
+    // Referensi Grafik Chart.js
+    let chartOre, chartRit, chartFR, chartAvailability;
+
+    // Normalisasi baris dari data.json (mendukung PA/MA/UA/EU dalam rasio 0-1 maupun persen 0-100)
+    const normalizePercent = (v) => {
+      if (v === null || v === undefined || Number.isNaN(Number(v))) return 0;
+      const num = Number(v);
+      return num > 0 && num <= 1 ? num * 100 : num;
+    };
+
+    const normalizeRows = (rows) => (rows || []).map(r => ({
+      date: r.date,
+      planRit: Number(r.plan_rit ?? r.planRit ?? 0),
+      actualRit: Number(r.actual_rit ?? r.actualRit ?? 0),
+      planOre: Number(r.plan_ore ?? r.planOre ?? 0),
+      actualOre: Number(r.actual_ore ?? r.actualOre ?? 0),
+      fuel: Number(r.dfm_fuel ?? r.fuel ?? 0),
+      fr: Number(r.fr ?? 0),
+      pa: normalizePercent(r.pa),
+      ma: normalizePercent(r.ma),
+      ua: normalizePercent(r.ua),
+      eu: normalizePercent(r.eu),
+      dt: Number(r.dt_running ?? r.dt ?? 0),
+      status: r.status_data ?? r.status ?? 'Tidak Aktif',
+    }));
+
+    const updateHeaderMeta = (sourceFile, rows) => {
+      document.getElementById('sourceFileLabel').textContent = `Sumber: ${sourceFile || 'Monitoring Opresional Nov 2026.xlsx'}`;
+      const activeCount = rows.filter(r => r.status === 'Aktif' && r.actualRit > 0).length;
+      document.getElementById('headerActiveDays').textContent = `${activeCount} Hari Aktif`;
+    };
+
+    const loadJSONData = async (isManualReload = false) => {
+      const badge = document.getElementById('dataSourceBadge');
+      try {
+        const res = await fetch(`./data.json?t=${Date.now()}`, { cache: 'no-store' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const payload = await res.json();
+        const normalized = normalizeRows(payload.daily);
+        if (!normalized.length) throw new Error('Data harian kosong');
+
+        rawData = normalized;
+        updateHeaderMeta(payload.source_file, rawData);
+        badge.textContent = 'Live: data.json';
+        badge.className = 'inline-flex items-center px-3 py-1.5 rounded-xl bg-emerald-500/20 text-emerald-100 text-xs font-semibold border border-emerald-300/30';
+
+        document.getElementById('filterStartDate').value = rawData[0].date;
+        document.getElementById('filterEndDate').value = rawData[rawData.length - 1].date;
+        updateDashboard();
+        if (isManualReload) showToast('data.json berhasil dimuat ulang!');
+      } catch (err) {
+        rawData = normalizeRows(fallbackPayload.daily);
+        updateHeaderMeta(fallbackPayload.source_file, rawData);
+        badge.textContent = 'Fallback: Data Bawaan';
+        badge.className = 'inline-flex items-center px-3 py-1.5 rounded-xl bg-amber-500/25 text-amber-100 text-xs font-semibold border border-amber-300/40';
+
+        if (!document.getElementById('filterStartDate').value) {
+          document.getElementById('filterStartDate').value = rawData[0].date;
+          document.getElementById('filterEndDate').value = rawData[rawData.length - 1].date;
+        }
+        updateDashboard();
+        if (isManualReload) showToast('Gagal memuat data.json; memakai data fallback.');
+      }
+    };
+
+    // Utilitas Format Angka & Tanggal Indonesia
+    const fmtNum = (val, decimals = 0) =>
+      new Intl.NumberFormat('id-ID', { minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(val);
+
+    const formatDateShort = (iso) => {
+      const [y, m, d] = iso.split('-');
+      const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agt', 'Sep', 'Okt', 'Nov', 'Des'];
+      return `${parseInt(d, 10)} ${months[parseInt(m, 10) - 1]}`;
+    };
+
+    const showToast = (msg) => {
+      const toast = document.getElementById('toast');
+      document.getElementById('toastMessage').textContent = msg;
+      toast.classList.remove('hidden');
+      setTimeout(() => toast.classList.add('hidden'), 2800);
+    };
+
+    // Inisialisasi Nilai Filter Tanggal
+    const initFilters = () => {
+      document.getElementById('filterStartDate').value = rawData[0].date;
+      document.getElementById('filterEndDate').value = rawData[rawData.length - 1].date;
+
+      ['filterStartDate', 'filterEndDate', 'filterStatus', 'searchDate'].forEach(id => {
+        document.getElementById(id).addEventListener('input', updateDashboard);
+        document.getElementById(id).addEventListener('change', updateDashboard);
+      });
+
+      document.getElementById('btnResetFilter').addEventListener('click', () => {
+        document.getElementById('filterStartDate').value = rawData[0].date;
+        document.getElementById('filterEndDate').value = rawData[rawData.length - 1].date;
+        document.getElementById('filterStatus').value = 'Semua';
+        document.getElementById('searchDate').value = '';
+        updateDashboard();
+      });
+
+      document.getElementById('btnExportCSV').addEventListener('click', exportCSV);
+      document.getElementById('btnReloadJSON').addEventListener('click', () => loadJSONData(true));
+
+      // Event Sorting Tabel
+      document.querySelectorAll('th.sortable').forEach(th => {
+        th.addEventListener('click', () => {
+          const key = th.dataset.key;
+          if (sortState.key === key) {
+            sortState.dir = sortState.dir === 'asc' ? 'desc' : 'asc';
+          } else {
+            sortState.key = key;
+            sortState.dir = 'asc';
+          }
+          renderTable(sortData(currentFilteredData));
+          updateSortIcons();
+        });
+      });
+    };
+
+    const updateSortIcons = () => {
+      document.querySelectorAll('th.sortable').forEach(th => {
+        const icon = th.querySelector('.sort-icon');
+        if (th.dataset.key === sortState.key) {
+          icon.textContent = sortState.dir === 'asc' ? '▲' : '▼';
+          icon.classList.remove('text-slate-400');
+          icon.classList.add('text-blue-700');
+        } else {
+          icon.textContent = '↕';
+          icon.classList.remove('text-blue-700');
+          icon.classList.add('text-slate-400');
+        }
+      });
+    };
+
+    const filterData = () => {
+      const start = document.getElementById('filterStartDate').value;
+      const end = document.getElementById('filterEndDate').value;
+      const status = document.getElementById('filterStatus').value;
+      const search = document.getElementById('searchDate').value.trim().toLowerCase();
+
+      return rawData.filter(item => {
+        if (start && item.date < start) return false;
+        if (end && item.date > end) return false;
+        if (status !== 'Semua' && item.status !== status) return false;
+        if (search) {
+          const readable = formatDateShort(item.date).toLowerCase();
+          if (!item.date.toLowerCase().includes(search) && !readable.includes(search)) return false;
+        }
+        return true;
+      });
+    };
+
+    const sortData = (data) => {
+      return [...data].sort((a, b) => {
+        let valA = a[sortState.key];
+        let valB = b[sortState.key];
+        if (typeof valA === 'string') {
+          return sortState.dir === 'asc' ? valA.localeCompare(valB) : valB.localeCompare(valA);
+        }
+        return sortState.dir === 'asc' ? valA - valB : valB - valA;
+      });
+    };
+
+    // Update KPI Cards
+    const updateKPIs = (data) => {
+      document.getElementById('filteredCountBadge').textContent = `${data.length} Hari`;
+
+      if (data.length === 0) {
+        ['kpiActualRit', 'kpiPlanRit', 'kpiActualOre', 'kpiPlanOre', 'kpiTotalFuel', 'kpiAvgFR', 'kpiAvgPA', 'kpiAvgMA', 'kpiAvgUA', 'kpiAvgEU'].forEach(id => {
+          document.getElementById(id).textContent = '-';
+        });
+        document.getElementById('kpiRitBadge').textContent = '0%';
+        document.getElementById('kpiOreBadge').textContent = '0%';
+        document.getElementById('kpiRitBar').style.width = '0%';
+        document.getElementById('kpiOreBar').style.width = '0%';
+        document.getElementById('kpiRitDiff').textContent = '-';
+        document.getElementById('kpiOreDiff').textContent = '-';
+        return;
+      }
+
+      const sumPlanRit = data.reduce((s, d) => s + d.planRit, 0);
+      const sumActRit = data.reduce((s, d) => s + d.actualRit, 0);
+      const achRit = sumPlanRit ? (sumActRit / sumPlanRit) * 100 : 0;
+      const diffRit = sumActRit - sumPlanRit;
+
+      const sumPlanOre = data.reduce((s, d) => s + d.planOre, 0);
+      const sumActOre = data.reduce((s, d) => s + d.actualOre, 0);
+      const achOre = sumPlanOre ? (sumActOre / sumPlanOre) * 100 : 0;
+      const diffOre = sumActOre - sumPlanOre;
+
+      const sumFuel = data.reduce((s, d) => s + d.fuel, 0);
+      const avgFR = data.reduce((s, d) => s + d.fr, 0) / data.length;
+      const avgPA = data.reduce((s, d) => s + d.pa, 0) / data.length;
+      const avgMA = data.reduce((s, d) => s + d.ma, 0) / data.length;
+      const avgUA = data.reduce((s, d) => s + d.ua, 0) / data.length;
+      const avgEU = data.reduce((s, d) => s + d.eu, 0) / data.length;
+
+      // Rit
+      document.getElementById('kpiActualRit').textContent = fmtNum(sumActRit);
+      document.getElementById('kpiPlanRit').textContent = fmtNum(sumPlanRit);
+      document.getElementById('kpiRitDiff').textContent = `${diffRit >= 0 ? '+' : ''}${fmtNum(diffRit)} rit`;
+      document.getElementById('kpiRitDiff').className = `font-semibold ${diffRit >= 0 ? 'text-emerald-600' : 'text-rose-600'}`;
+      const ritBadge = document.getElementById('kpiRitBadge');
+      ritBadge.textContent = `${fmtNum(achRit, 1)}%`;
+      ritBadge.className = `px-2.5 py-1 rounded-full text-xs font-bold ${achRit >= 100 ? 'bg-emerald-100 text-emerald-700' : achRit >= 90 ? 'bg-amber-100 text-amber-700' : 'bg-rose-100 text-rose-700'}`;
+      document.getElementById('kpiRitBar').style.width = `${Math.min(achRit, 100)}%`;
+
+      // Ore
+      document.getElementById('kpiActualOre').textContent = fmtNum(sumActOre, 2);
+      document.getElementById('kpiPlanOre').textContent = fmtNum(sumPlanOre);
+      document.getElementById('kpiOreDiff').textContent = `${diffOre >= 0 ? '+' : ''}${fmtNum(diffOre, 1)} WMT`;
+      document.getElementById('kpiOreDiff').className = `font-semibold ${diffOre >= 0 ? 'text-emerald-600' : 'text-rose-600'}`;
+      const oreBadge = document.getElementById('kpiOreBadge');
+      oreBadge.textContent = `${fmtNum(achOre, 1)}%`;
+      oreBadge.className = `px-2.5 py-1 rounded-full text-xs font-bold ${achOre >= 100 ? 'bg-emerald-100 text-emerald-700' : achOre >= 90 ? 'bg-amber-100 text-amber-700' : 'bg-rose-100 text-rose-700'}`;
+      document.getElementById('kpiOreBar').style.width = `${Math.min(achOre, 100)}%`;
+
+      // Fuel
+      document.getElementById('kpiTotalFuel').textContent = fmtNum(sumFuel);
+      document.getElementById('kpiAvgFR').textContent = avgFR.toFixed(4);
+      const frBadge = document.getElementById('kpiFRBadge');
+      frBadge.textContent = avgFR <= TARGET_FR ? `Tercapai (≤ ${TARGET_FR})` : `Melebihi (> ${TARGET_FR})`;
+      frBadge.className = `inline-block text-xs font-bold px-2 py-0.5 rounded-full ${avgFR <= TARGET_FR ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}`;
+
+      // Availability
+      document.getElementById('kpiAvgPA').textContent = `${fmtNum(avgPA, 2)}%`;
+      document.getElementById('kpiAvgMA').textContent = `${fmtNum(avgMA, 2)}%`;
+      document.getElementById('kpiAvgUA').textContent = `${fmtNum(avgUA, 2)}%`;
+      document.getElementById('kpiAvgEU').textContent = `${fmtNum(avgEU, 2)}%`;
+    };
+
+    // Update Tabel
+    const renderTable = (data) => {
+      const tbody = document.getElementById('tableBody');
+      const empty = document.getElementById('emptyState');
+
+      if (data.length === 0) {
+        tbody.innerHTML = '';
+        empty.classList.remove('hidden');
+        return;
+      }
+      empty.classList.add('hidden');
+
+      tbody.innerHTML = data.map(row => {
+        const ritRatio = row.actualRit / row.planRit;
+        const oreRatio = row.actualOre / row.planOre;
+
+        const ritClass = ritRatio >= 1 ? 'text-emerald-700 bg-emerald-50 font-semibold' : ritRatio >= 0.9 ? 'text-amber-700 bg-amber-50 font-semibold' : 'text-rose-700 bg-rose-50 font-semibold';
+        const oreClass = oreRatio >= 1 ? 'text-emerald-700 bg-emerald-50 font-semibold' : oreRatio >= 0.9 ? 'text-amber-700 bg-amber-50 font-semibold' : 'text-rose-700 bg-rose-50 font-semibold';
+        const frClass = row.fr <= TARGET_FR ? 'text-emerald-700 font-semibold' : 'text-rose-600 font-semibold';
+        const statusBadge = row.status === 'Aktif'
+          ? 'bg-emerald-100 text-emerald-800'
+          : 'bg-slate-200 text-slate-700';
+
+        return `
+          <tr class="hover:bg-slate-50 transition-colors">
+            <td class="px-4 py-3 font-medium text-slate-900 whitespace-nowrap">${formatDateShort(row.date)} <span class="text-[11px] text-slate-400 block">${row.date}</span></td>
+            <td class="px-4 py-3 text-right text-slate-600">${fmtNum(row.planRit)}</td>
+            <td class="px-4 py-3 text-right ${ritClass}">${fmtNum(row.actualRit)}</td>
+            <td class="px-4 py-3 text-right text-slate-600">${fmtNum(row.planOre)}</td>
+            <td class="px-4 py-3 text-right ${oreClass}">${fmtNum(row.actualOre, 2)}</td>
+            <td class="px-4 py-3 text-right text-slate-700">${fmtNum(row.fuel)}</td>
+            <td class="px-4 py-3 text-right ${frClass}">${row.fr.toFixed(4)}</td>
+            <td class="px-4 py-3 text-right text-slate-700">${fmtNum(row.pa, 2)}%</td>
+            <td class="px-4 py-3 text-right text-slate-700">${fmtNum(row.ma, 2)}%</td>
+            <td class="px-4 py-3 text-right text-slate-700">${fmtNum(row.ua, 2)}%</td>
+            <td class="px-4 py-3 text-right text-slate-700">${fmtNum(row.eu, 2)}%</td>
+            <td class="px-4 py-3 text-right text-slate-700">${fmtNum(row.dt, 1)}</td>
+            <td class="px-4 py-3 text-center whitespace-nowrap">
+              <span class="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold ${statusBadge}">${row.status}</span>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    };
+
+    // Update Grafik Chart.js
+    const updateCharts = (data) => {
+      const labels = data.map(d => formatDateShort(d.date));
+
+      const commonOptions = {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode: 'index', intersect: false },
+        plugins: {
+          legend: { position: 'top', labels: { usePointStyle: true, boxWidth: 8, font: { size: 12, family: 'Inter' } } },
+        },
+        scales: {
+          x: { grid: { display: false }, ticks: { font: { size: 11 } } },
+          y: { grid: { color: '#e2e8f0' }, ticks: { font: { size: 11 } } },
+        },
+      };
+
+      // Hancurkan grafik lama jika ada
+      if (chartOre) chartOre.destroy();
+      if (chartRit) chartRit.destroy();
+      if (chartFR) chartFR.destroy();
+      if (chartAvailability) chartAvailability.destroy();
+
+      // 1. Chart Ore
+      chartOre = new Chart(document.getElementById('chartOre'), {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [
+            {
+              label: 'Actual Ore (WMT)',
+              data: data.map(d => d.actualOre),
+              backgroundColor: data.map(d => d.actualOre >= d.planOre ? 'rgba(30, 58, 138, 0.85)' : 'rgba(245, 158, 11, 0.85)'),
+              borderRadius: 6,
+              order: 2,
+            },
+            {
+              label: 'Plan Ore (WMT)',
+              data: data.map(d => d.planOre),
+              type: 'line',
+              borderColor: '#dc2626',
+              borderWidth: 2,
+              borderDash: [5, 5],
+              pointRadius: 0,
+              fill: false,
+              order: 1,
+            }
+          ]
+        },
+        options: {
+          ...commonOptions,
+          scales: {
+            ...commonOptions.scales,
+            y: { ...commonOptions.scales.y, beginAtZero: false, suggestedMin: 3000 }
+          }
+        }
+      });
+
+      // 2. Chart Rit
+      chartRit = new Chart(document.getElementById('chartRit'), {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [
+            {
+              label: 'Actual Rit',
+              data: data.map(d => d.actualRit),
+              backgroundColor: data.map(d => d.actualRit >= d.planRit ? 'rgba(16, 185, 129, 0.85)' : 'rgba(245, 158, 11, 0.85)'),
+              borderRadius: 6,
+              order: 2,
+            },
+            {
+              label: 'Plan Rit',
+              data: data.map(d => d.planRit),
+              type: 'line',
+              borderColor: '#dc2626',
+              borderWidth: 2,
+              borderDash: [5, 5],
+              pointRadius: 0,
+              fill: false,
+              order: 1,
+            }
+          ]
+        },
+        options: {
+          ...commonOptions,
+          scales: {
+            ...commonOptions.scales,
+            y: { ...commonOptions.scales.y, beginAtZero: false, suggestedMin: 70 }
+          }
+        }
+      });
+
+      // 3. Chart Fuel Ratio & Fuel Harian
+      chartFR = new Chart(document.getElementById('chartFR'), {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [
+            {
+              label: 'Actual FR (Ltr/Ton/KM)',
+              data: data.map(d => d.fr),
+              yAxisID: 'yFR',
+              borderColor: '#d97706',
+              backgroundColor: 'rgba(217, 119, 6, 0.12)',
+              borderWidth: 2.5,
+              pointRadius: 3.5,
+              pointBackgroundColor: data.map(d => d.fr <= TARGET_FR ? '#10b981' : '#e11d48'),
+              fill: true,
+              tension: 0.25,
+              order: 1,
+            },
+            {
+              label: 'Target FR (0.062)',
+              data: data.map(() => TARGET_FR),
+              yAxisID: 'yFR',
+              borderColor: '#e11d48',
+              borderWidth: 2,
+              borderDash: [6, 4],
+              pointRadius: 0,
+              fill: false,
+              order: 2,
+            },
+            {
+              label: 'DFM Fuel (Liter)',
+              data: data.map(d => d.fuel),
+              type: 'bar',
+              yAxisID: 'yFuel',
+              backgroundColor: 'rgba(30, 58, 138, 0.18)',
+              borderRadius: 4,
+              order: 3,
+            }
+          ]
+        },
+        options: {
+          ...commonOptions,
+          scales: {
+            x: commonOptions.scales.x,
+            yFR: {
+              type: 'linear',
+              position: 'left',
+              grid: { color: '#e2e8f0' },
+              suggestedMin: 0.035,
+              suggestedMax: 0.08,
+              ticks: { font: { size: 11 } }
+            },
+            yFuel: {
+              type: 'linear',
+              position: 'right',
+              grid: { drawOnChartArea: false },
+              beginAtZero: true,
+              ticks: { font: { size: 11 } }
+            }
+          }
+        }
+      });
+
+      // 4. Chart Availability
+      chartAvailability = new Chart(document.getElementById('chartAvailability'), {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [
+            { label: 'PA (%)', data: data.map(d => d.pa), borderColor: '#1e3a8a', backgroundColor: '#1e3a8a', borderWidth: 2, tension: 0.25, pointRadius: 2.5 },
+            { label: 'MA (%)', data: data.map(d => d.ma), borderColor: '#2563eb', backgroundColor: '#2563eb', borderWidth: 2, tension: 0.25, pointRadius: 2.5 },
+            { label: 'UA (%)', data: data.map(d => d.ua), borderColor: '#d97706', backgroundColor: '#d97706', borderWidth: 2, tension: 0.25, pointRadius: 2.5 },
+            { label: 'EU (%)', data: data.map(d => d.eu), borderColor: '#059669', backgroundColor: '#059669', borderWidth: 2, tension: 0.25, pointRadius: 2.5 },
+          ]
+        },
+        options: {
+          ...commonOptions,
+          scales: {
+            ...commonOptions.scales,
+            y: { ...commonOptions.scales.y, suggestedMin: 25, suggestedMax: 100 }
+          }
+        }
+      });
+    };
+
+    // Export CSV
+    const exportCSV = () => {
+      if (currentFilteredData.length === 0) {
+        showToast('Tidak ada data untuk diekspor.');
+        return;
+      }
+      const headers = ['Tanggal', 'Plan Rit', 'Actual Rit', 'Plan Ore (WMT)', 'Actual Ore (WMT)', 'DFM Fuel (L)', 'FR (Ltr/Ton/KM)', 'PA (%)', 'MA (%)', 'UA (%)', 'EU (%)', 'DT (Unit)', 'Status'];
+      const rows = currentFilteredData.map(d => [
+        d.date, d.planRit, d.actualRit, d.planOre, d.actualOre, d.fuel, d.fr, d.pa, d.ma, d.ua, d.eu, d.dt, d.status
+      ]);
+
+      const csvContent = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.setAttribute('href', url);
+      link.setAttribute('download', `Monitoring_Operasional_Nov_2026.csv`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      showToast('File CSV berhasil diunduh!');
+    };
+
+    // Fungsi Utama Refresh Dashboard
+    const updateDashboard = () => {
+      currentFilteredData = filterData();
+      updateKPIs(currentFilteredData);
+      updateCharts(currentFilteredData);
+      renderTable(sortData(currentFilteredData));
+    };
+
+    window.addEventListener('DOMContentLoaded', () => {
+      initFilters();
+      updateSortIcons();
+      loadJSONData(false);
+    });
+  </script>
+</body>
+</html>
